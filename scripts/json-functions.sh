@@ -64,7 +64,7 @@ _find-jq-bin() {
   elif detectedBin="$(_find-bundled-jq-bin)"; then
     _JQ_BIN="$detectedBin"
   else
-    echo "Error: Neither 'jq' nor 'jaq' was found on PATH." >&2
+    echo "Error: Neither 'jq' nor 'jaq' was found on PATH, and no compatible bundled 'jq' binary could be used." >&2
     echo "Please install jq (https://jqlang.github.io/jq/) or jaq (https://github.com/01mf02/jaq)." >&2
     return 1
   fi
@@ -88,12 +88,15 @@ _find-system-jq-bin() {
 
 _find-bundled-jq-bin() {
   local scriptDir binDir osName archName candidate=""
-  scriptDir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+
+  scriptDir="${REPO_ROOT_DIR:+$REPO_ROOT_DIR/scripts}"
+  [ -n "$scriptDir" ] || scriptDir="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+
   binDir="$scriptDir/bin"
   osName="$(_detect-os)"
   archName="$(_detect-arch)"
 
-  if [ "$osName" = "windows" ]; then
+  if [ "$osName" = "windows" ] && [ -n "$archName" ]; then
     candidate="$binDir/jq-windows-${archName}.exe"
   elif [ -n "$osName" ] && [ -n "$archName" ]; then
     candidate="$binDir/jq-${osName}-${archName}"
@@ -103,6 +106,11 @@ _find-bundled-jq-bin() {
     chmod +x "$candidate" 2>/dev/null || true
     echo "$candidate"
   else
+    if [ -z "$osName" ] || [ -z "$archName" ]; then
+      echo "Error: Unsupported or undetected platform for bundled 'jq' (os='${osName:-unknown}', arch='${archName:-unknown}', uname='$(uname -s 2>/dev/null || echo "") $(uname -m 2>/dev/null || echo "")')." >&2
+    else
+      echo "Error: Bundled 'jq' binary not found at '$candidate'." >&2
+    fi
     return 1
   fi
 }
@@ -114,15 +122,14 @@ _detect-os() {
     Linux*) echo "linux" ;;
     Darwin*) echo "macos" ;;
     CYGWIN*|MINGW*|MSYS*|*Windows*|*NT*) echo "windows" ;;
-    "")
-      case "$OSTYPE" in
+    *)
+      case "${OSTYPE:-}" in
         linux*) echo "linux" ;;
         darwin*) echo "macos" ;;
         msys*|cygwin*|win32*) echo "windows" ;;
-        *) echo "" ;;
+        *) [ "${OS:-}" = "Windows_NT" ] && echo "windows" || echo "" ;;
       esac
       ;;
-    *) echo "" ;;
   esac
 }
 
@@ -130,8 +137,8 @@ _detect-arch() {
   local uname_m
   uname_m="$(uname -m 2>/dev/null || echo "")"
   case "$uname_m" in
-    x86_64|amd64|x64) echo "amd64" ;;
-    aarch64|arm64|armv8*) echo "arm64" ;;
+    x86_64|X86_64|amd64|AMD64|x64|X64) echo "amd64" ;;
+    aarch64|AARCH64|arm64|ARM64|armv8*) echo "arm64" ;;
     "")
       if [ "${PROCESSOR_ARCHITECTURE:-}" = "ARM64" ]; then
         echo "arm64"
