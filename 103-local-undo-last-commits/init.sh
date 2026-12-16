@@ -23,7 +23,7 @@ commit-empty-devices() {
   copy-rsc "smart-home-templates/devices.schema.json" ./ || return
   copy-rsc "smart-home-templates/empty-devices.json" devices.json || return
 
-  json-edit devices.schema.json 'del(.properties.devices.items.properties.traits)'
+  json-edit devices.schema.json 'del(.properties.devices.items.properties.traits)' || return
 
   git-commit "define devices schema"
 }
