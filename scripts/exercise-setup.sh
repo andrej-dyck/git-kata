@@ -27,20 +27,30 @@ run-init-exercise() {
 
   _start-spinner "⚒ Setting up the exercise"
 
-  local initExitCode=0
-  init-exercise "$initScriptDir" "$exerciseDir" || initExitCode=$?
+  local initOutput initExitCode=0
+  initOutput="$(init-exercise "$initScriptDir" "$exerciseDir" 2>&1)" || initExitCode=$?
 
-  _stop-spinner
+  if [[ "$initExitCode" -ne 0 ]]; then
+    _stop-spinner "✖"
+  else
+    _stop-spinner
+  fi
+
+  if [[ -n "$initOutput" ]]; then
+    printf '%s\n' "$initOutput"
+  fi
 
   if [ "$initExitCode" -ne 0 ]; then
+    echo
     echo "❌ Failed to initialize '$exerciseName' at '$exerciseDir'" >&2
     return "$initExitCode"
   fi
 
+  cd "$exerciseDir" || return
   git-log-graph "🔀 Initialized Git history"
 
   echo "✅ Successfully initialized '$exerciseName'"
-  echo " ∟ at 📁 '$exerciseDir'"
+  echo " ∟ at 📁 '$PWD'"
 }
 
 _safe-exercise-dir() {

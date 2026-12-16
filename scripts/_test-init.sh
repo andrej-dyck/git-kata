@@ -20,6 +20,7 @@ exit-unexpectingly() {
 }
 
 fail-check() {
+  echo
   echo "❌ FAIL '$EXERCISE_DIR_ARG': $1" >&2
   shift
   while [[ $# -ge 1 ]]; do
@@ -30,6 +31,7 @@ fail-check() {
 }
 
 pass() {
+  echo
   echo "✅ PASS '$EXERCISE_DIR_ARG'"
   return 0
 }
@@ -55,7 +57,7 @@ test-init-script() {
   # Temporary files
   initScriptOutput="$(mktemp)" || exit-unexpectingly "Failed to create temporary file"
   exerciseTempDir=$(mktemp -d "$REPO_ROOT_DIR/exercise-XXXXXX") || exit-unexpectingly "Failed to create temporary exercise folder"
-  trap 'cleanup "$initScriptOutput"; cleanup "$exerciseTempDir"; cleanup "$exerciseTempDir-origin"' EXIT RETURN
+  trap 'echo; cleanup "$initScriptOutput"; cleanup "$exerciseTempDir"; cleanup "$exerciseTempDir-origin"' EXIT RETURN
 
   # Test git-index of 'init.sh' for execution flag
   check-init-script-file-mode "$initScriptDir" || exit-unexpectingly "Failed to check chmod=+x"
@@ -64,7 +66,7 @@ test-init-script() {
   run-init-script "$initScriptDir" "$exerciseTempDir" "$initScriptOutput" || exit-unexpectingly "Failed to run 'init.sh'"
 
   # Test for generated exercise folder
-  [[ -d "$exerciseTempDir" ]] || fail-check "No exercise folder '$exerciseTempDir' found" "Expected 'init.sh' to generate the folder '$exerciseTempDir'"
+  check-working-directory "$exerciseTempDir" "$initScriptOutput" || exit-unexpectingly "Failed to check initialization directory"
   cd "$exerciseTempDir" || exit-unexpectingly "Could not navigate to folder: $exerciseTempDir"
 
   # Test exercise README
@@ -97,7 +99,17 @@ run-init-script() {
   local lastOutputLine="$(tail -n 2 "$initOutput")"
 
   echo '----------------------------------------'
-  [[ "$lastOutputLine" =~ ^✅\ Successfully\ initialized\ .+ ]] || fail-check "Expected last console output line to be 'Successfully initialized ...'" "Last console output line was: $lastOutputLine"
+  [[ "$lastOutputLine" =~ ^✅\ Successfully\ initialized\ .+ ]] || fail-check "Expected 'init.sh' to finish successfully" "Expected: '✅ Successfully initialized ...'"
+}
+
+check-working-directory() {
+  local exerciseDir="$1" initOutput="$2"
+
+  [[ -d "$exerciseDir" ]] || fail-check "No exercise folder '$exerciseDir' found" "Expected 'init.sh' to generate the folder '$exerciseDir'"
+
+  local finalDirectoryLine
+  finalDirectoryLine="$(tail -n 1 "$initOutput")"
+  [[ "$finalDirectoryLine" == " ∟ at 📁 '$exerciseDir'" ]] || fail-check "Expected 'init.sh' to finish in the generated exercise directory" "Expected: ∟ at 📁 '$exerciseDir'"
 }
 
 check-readme() {
